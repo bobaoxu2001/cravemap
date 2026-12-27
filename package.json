@@ -11,7 +11,7 @@
     "check": "npm run typecheck && npx expo install --check",
     "preflight": "bash scripts/preflight.sh",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "postinstall": "node scripts/patch-metro-image-size.cjs"
+    "postinstall": "node scripts/patch-metro-image-size.cjs && node scripts/patch-expo-tar.cjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -47,6 +47,9 @@
     "expo-router": "$expo-router",
     "query-string": "9.4.1",
     "decode-uri-component": "0.5.1",
-    "image-size": "2.0.4"
+    "image-size": "2.0.4",
+    "@expo/cli": {
+      "tar": "8.2.2"
+    }
   }
 }

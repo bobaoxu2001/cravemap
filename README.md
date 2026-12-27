@@ -33,8 +33,10 @@ Studio is in pilot. Free during early access.
 
 ## Quick Start
 
+Use Node.js 22 or newer for Expo CLI's tar v8 dependency.
+
 ```bash
-npm install
+npm ci
 npx expo start
 ```
 
@@ -162,7 +164,9 @@ self-reported successes without verification remain excluded. USD summary
 amounts never combine currencies.
 
 SDK 54 remains pinned. The lockfile uses `.npmrc` to avoid installing unrelated
-optional SDK 58 peers. Tested overrides patch PostCSS, image-size and URI parsing;
+optional SDK 58 peers. Overrides cover PostCSS, image-size, URI parsing and tar.
+The postinstall scripts adapt Metro to image-size v2 and
+Expo CLI's template extractor to tar v8. Recheck both when upgrading Expo.
 `npm ci`, `npm run typecheck`, `npm test` and a web export are the review gates.
 Native iOS/Android builds still need device verification before distribution.
 
