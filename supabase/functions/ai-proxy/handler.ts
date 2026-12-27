@@ -1,3 +1,5 @@
+import { studioRequest } from './studio-request.ts';
+
 type Environment = Record<string, string | undefined>;
 type Fetcher = typeof fetch;
 const CORS = {
@@ -53,30 +55,24 @@ export function createHandler(env: Environment, fetcher: Fetcher = fetch) {
       if (!user?.id || user.is_anonymous === true) return json({ error: 'Sign in required' }, 401);
 
       const contentType = request.headers.get('content-type') ?? '';
+      const mime = contentType.split(';')[0].trim().toLowerCase();
       let upstream: Response;
-      if (contentType.includes('application/json')) {
+      if (mime === 'application/json') {
         if (!env.GEMINI_API_KEY) return json({ error: 'Studio AI is not configured' }, 503);
         let payload;
         try { payload = JSON.parse(new TextDecoder().decode(await boundedBody(request, 64_000))); }
         catch { return json({ error: 'Invalid or oversized request' }, 400); }
-        if (!Array.isArray(payload?.contents) || !payload.contents.length ||
-            payload?.generationConfig?.responseMimeType !== 'application/json' ||
-            !payload.generationConfig.responseSchema || typeof payload.generationConfig.responseSchema !== 'object') {
-          return json({ error: 'Invalid Studio request' }, 400);
-        }
+        const studio = studioRequest(payload);
+        if (!studio) return json({ error: 'Invalid Studio request' }, 400);
         const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
         if (!/^[a-zA-Z0-9.-]+$/.test(model)) return json({ error: 'AI service unavailable' }, 503);
         upstream = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          body: JSON.stringify({
-            contents: payload.contents,
-            ...(payload.system_instruction ? { system_instruction: payload.system_instruction } : {}),
-            generationConfig: { ...payload.generationConfig, maxOutputTokens: 4096, candidateCount: 1 },
-          }),
+          body: JSON.stringify(studio),
           signal: AbortSignal.timeout(40_000),
         });
-      } else if (contentType.includes('multipart/form-data')) {
+      } else if (mime === 'multipart/form-data') {
         if (!env.OPENAI_API_KEY) return json({ error: 'Voice AI is not configured' }, 503);
         let form: FormData;
         try {

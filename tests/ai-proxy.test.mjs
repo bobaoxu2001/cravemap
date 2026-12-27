@@ -52,3 +52,35 @@ test('rejects malformed contracts and handles provider network failures', async 
   assert.equal(response.status, 502);
   assert.ok(!(await response.text()).includes('private provider context'));
 });
+
+test('rejects malformed Studio messages before paid inference', async () => {
+  for (const body of [
+    { ...payload, contents: [null] },
+    { ...payload, contents: [{ role: 'user', parts: [{ text: 5 }] }] },
+    { ...payload, system_instruction: { parts: [] } },
+    { ...payload, generationConfig: { ...payload.generationConfig, responseSchema: [] } },
+    { ...payload, generationConfig: { ...payload.generationConfig, temperature: -1 } },
+  ]) {
+    let calls = 0;
+    const handler = createHandler(env, async () => { calls++; return auth(); });
+    assert.equal((await handler(request(body))).status, 400);
+    assert.equal(calls, 1);
+  }
+});
+
+test('forwards Studio text and drops unrecognized provider options', async () => {
+  const system_instruction = { parts: [{ text: 'Write a menu' }] };
+  const handler = createHandler(env, async (url, opts) => {
+    if (url.endsWith('/user')) return auth();
+    return Response.json(JSON.parse(opts.body));
+  });
+  const result = await handler(request({
+    ...payload, system_instruction,
+    contents: [{ role: 'user', parts: [{ text: 'menu', extra: true }] }],
+    generationConfig: { ...payload.generationConfig, temperature: 0, untrusted: true, candidateCount: 9 },
+  }));
+  assert.deepEqual(await result.json(), {
+    contents: payload.contents, system_instruction,
+    generationConfig: { ...payload.generationConfig, temperature: 0, maxOutputTokens: 4096, candidateCount: 1 },
+  });
+});
